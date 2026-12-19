@@ -1,7 +1,11 @@
 [project]
 name = "escalero"
 version = "0.1.0"
-dependencies = ["flet"]
+description = "Escalero Wuerfelpoker Punktetafel"
+requires-python = ">=3.10"
+dependencies = [
+    "flet",
+]
 
 [tool.flet]
 org = "at.escalero"
