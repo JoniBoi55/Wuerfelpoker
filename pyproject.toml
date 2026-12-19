@@ -1,0 +1,8 @@
+[project]
+name = "escalero"
+version = "0.1.0"
+dependencies = ["flet"]
+
+[tool.flet]
+org = "at.escalero"
+product = "Escalero"

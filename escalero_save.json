@@ -1,0 +1,38 @@
+{
+  "spieler_namen": [
+    "Spieler 1",
+    "Spieler 2"
+  ],
+  "anzahl_kolonnen": 1,
+  "strasse_25_regel": false,
+  "spiel_daten": {
+    "0": {
+      "0": {
+        "9": 1,
+        "10": 2,
+        "B": 3,
+        "D": 4,
+        "K": 10,
+        "A": 24,
+        "strasse": 20,
+        "full": 30,
+        "poker": 40,
+        "grande": 50
+      }
+    },
+    "1": {
+      "0": {
+        "9": 2,
+        "K": 15,
+        "B": 3,
+        "10": 4,
+        "D": 8,
+        "A": 24,
+        "strasse": 20,
+        "full": 35,
+        "poker": 45,
+        "grande": 50
+      }
+    }
+  }
+}
