@@ -326,9 +326,9 @@ def main(page: ft.Page):
             )
 
         kol_bez = ["I", "II", "III"][kol] if anzahl_kolonnen == 3 else "1"
+        dialog_title = f"{spieler_namen[s_idx]} · Kol. {kol_bez}\n{cat_label}"
         dialog = ft.AlertDialog(
-            title=ft.Text(f"{spieler_namen[s_idx]} · Kol. {kol_bez}
-{cat_label}", size=17, weight=ft.FontWeight.BOLD),
+            title=ft.Text(dialog_title, size=17, weight=ft.FontWeight.BOLD),
             content=ft.Column(buttons, tight=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
         )
         page.overlay.clear()
@@ -356,7 +356,6 @@ def main(page: ft.Page):
         zeilen_controls = []
         row_height = 46 if kompakte_breite else 40
 
-        # Kopfzeile mit Kolonnen (I, II, III)
         header_cells = [
             ft.Container(
                 expand=kompakte_breite,
@@ -380,7 +379,6 @@ def main(page: ft.Page):
             )
         zeilen_controls.append(ft.Row(header_cells, spacing=5))
 
-        # Datenzeilen
         kol_ergebnisse = [berechne_kolonne(s_idx, k) for k in range(anzahl_kolonnen)]
 
         for typ, label, sub, key, val1, val2 in alle_zeilen:
@@ -457,7 +455,6 @@ def main(page: ft.Page):
         mobil = is_mobile()
 
         if mobil:
-            # --- HANDY ANSICHT (1 Spieler auf volle Bildschirmbreite + Spieler-Umschalter) ---
             header = ft.Row([
                 ft.Text("🎲 Escalero", size=20, weight=ft.FontWeight.BOLD),
                 ft.Row([
@@ -466,7 +463,6 @@ def main(page: ft.Page):
                 ], spacing=0)
             ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
-            # Horizontal scrollbare Spieler-Tabs oben
             tabs_row = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=8)
             for idx, name in enumerate(spieler_namen):
                 is_active = (idx == aktiver_spieler)
@@ -490,7 +486,6 @@ def main(page: ft.Page):
                     )
                 )
 
-            # Navigation Vorheriger / Nächster Spieler unten
             prev_idx = (aktiver_spieler - 1) % len(spieler_namen)
             next_idx = (aktiver_spieler + 1) % len(spieler_namen)
             nav_bar = ft.Row([
@@ -530,7 +525,6 @@ def main(page: ft.Page):
                 )
             )
         else:
-            # --- DESKTOP ANSICHT (Alle Spieler nebeneinander) ---
             header = ft.Row([
                 ft.Row([
                     ft.Text("🎲 Escalero", size=24, weight=ft.FontWeight.BOLD),
