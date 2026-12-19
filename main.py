@@ -1,6 +1,8 @@
 import os
 import json
+import time
 import random
+import threading
 import flet as ft
 
 OBEN_KATEGORIEN = [
@@ -10,6 +12,15 @@ OBEN_KATEGORIEN = [
     ("Damen", "4", "D", 4),
     ("Könige", "5", "K", 5),
     ("Asse", "6", "A", 6),
+]
+
+RAINBOW_COLORS = [
+    "#E40303",  # Red
+    "#FF8C00",  # Orange
+    "#FFED00",  # Yellow
+    "#008026",  # Green
+    "#24408E",  # Blue
+    "#732982",  # Violet
 ]
 
 def main(page: ft.Page):
@@ -26,10 +37,92 @@ def main(page: ft.Page):
     strasse_25_regel = False
     spiel_daten = {}
     aktiver_spieler = 0
+    easter_egg_triggered = set()
 
     def is_mobile():
         w = page.width or 400
         return w < 700
+
+    # --- EASTER EGG (5 Buben / 3x 5 Buben) ---
+    def trigger_rainbow_easter_egg(spieler_name):
+        flashing = {"active": True}
+
+        rainbow_text = ft.Text(
+            "GAY",
+            size=76,
+            weight=ft.FontWeight.W_900,
+            color=ft.Colors.WHITE,
+        )
+
+        sub_text = ft.Text(
+            f"🏳️‍🌈 {spieler_name} hat alle Buben gesammelt! 🏳️‍🌈",
+            size=16,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.WHITE,
+            text_align=ft.TextAlign.CENTER,
+        )
+
+        def close_egg(e=None):
+            flashing["active"] = False
+            egg_overlay.visible = False
+            if egg_overlay in page.overlay:
+                page.overlay.remove(egg_overlay)
+            page.update()
+
+        egg_overlay = ft.Container(
+            expand=True,
+            bgcolor=RAINBOW_COLORS[0],
+            alignment=ft.Alignment.CENTER,
+            padding=24,
+            on_click=close_egg,
+            content=ft.Column(
+                [
+                    rainbow_text,
+                    sub_text,
+                    ft.Container(height=20),
+                    ft.ElevatedButton(
+                        "Weiter",
+                        bgcolor=ft.Colors.BLACK,
+                        color=ft.Colors.WHITE,
+                        on_click=close_egg,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=12,
+            ),
+        )
+
+        page.overlay.append(egg_overlay)
+        page.update()
+
+        def flash_loop():
+            idx = 0
+            while flashing["active"]:
+                egg_overlay.bgcolor = RAINBOW_COLORS[idx % len(RAINBOW_COLORS)]
+                idx += 1
+                try:
+                    page.update()
+                except Exception:
+                    break
+                time.sleep(0.18)
+
+        threading.Thread(target=flash_loop, daemon=True).start()
+
+    def check_buben_easter_egg(s_idx):
+        # 5 Buben = 5 * 3 = 15 Punkte in Kategorie "B"
+        if anzahl_kolonnen == 1:
+            hat_alle_buben = spiel_daten[s_idx][0].get("B") == 15
+        else:
+            hat_alle_buben = all(
+                spiel_daten[s_idx][k].get("B") == 15 for k in range(anzahl_kolonnen)
+            )
+
+        if hat_alle_buben and s_idx not in easter_egg_triggered:
+            easter_egg_triggered.add(s_idx)
+            trigger_rainbow_easter_egg(spieler_namen[s_idx])
+        elif not hat_alle_buben and s_idx in easter_egg_triggered:
+            easter_egg_triggered.remove(s_idx)
 
     # --- SPEICHERN & LADEN ---
     def speichere_spielstand():
@@ -49,7 +142,7 @@ def main(page: ft.Page):
             pass
 
     def lade_spielstand():
-        nonlocal spieler_namen, anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler
+        nonlocal spieler_namen, anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler, easter_egg_triggered
         if not os.path.exists(SAVE_FILE):
             return False
         try:
@@ -63,6 +156,7 @@ def main(page: ft.Page):
                 for s_idx, kols in geladene_daten["spiel_daten"].items()
             }
             aktiver_spieler = 0
+            easter_egg_triggered = set()
             return True
         except Exception:
             return False
@@ -124,7 +218,7 @@ def main(page: ft.Page):
     shuffle_btn = ft.OutlinedButton("Auslosen", icon=ft.Icons.SHUFFLE, on_click=auslosen)
 
     def spiel_starten(e=None):
-        nonlocal anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler
+        nonlocal anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler, easter_egg_triggered
         for i in range(len(spieler_namen)):
             if not spieler_namen[i].strip():
                 spieler_namen[i] = f"Spieler {i + 1}"
@@ -132,6 +226,7 @@ def main(page: ft.Page):
         anzahl_kolonnen = int(kolonnen_radio.value)
         strasse_25_regel = strasse_switch.value
         aktiver_spieler = 0
+        easter_egg_triggered = set()
         
         spiel_daten = {
             s_idx: {k: {} for k in range(anzahl_kolonnen)}
@@ -275,6 +370,8 @@ def main(page: ft.Page):
                 zeige_win_screen()
             else:
                 zeige_spielbrett()
+            if cat_key == "B":
+                check_buben_easter_egg(s_idx)
 
         buttons = []
         if serviert_wert is None:
