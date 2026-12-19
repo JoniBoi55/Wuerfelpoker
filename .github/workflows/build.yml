@@ -1,0 +1,45 @@
+name: Build Escalero App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Install Flet
+        run: pip install flet
+      - name: Build APK
+        run: flet build apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escalero-Android-APK
+          path: build/apk/*.apk
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Flet
+        run: pip install flet
+      - name: Build Windows EXE
+        run: flet build windows
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escalero-Windows
+          path: build/windows/
