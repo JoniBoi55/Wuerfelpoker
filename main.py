@@ -3,27 +3,33 @@ import json
 import random
 import flet as ft
 
-SAVE_FILE = "escalero_save.json"
-
 OBEN_KATEGORIEN = [
-    ("Neuner (1)", "9", 1),
-    ("Zehner (2)", "10", 2),
-    ("Buben (3)", "B", 3),
-    ("Damen (4)", "D", 4),
-    ("Könige (5)", "K", 5),
-    ("Asse (6)", "A", 6),
+    ("Neuner", "1", "9", 1),
+    ("Zehner", "2", "10", 2),
+    ("Buben", "3", "B", 3),
+    ("Damen", "4", "D", 4),
+    ("Könige", "5", "K", 5),
+    ("Asse", "6", "A", 6),
 ]
 
 def main(page: ft.Page):
-    page.title = "Escalero — Würfelpoker Punktetafel"
+    page.title = "Escalero — Würfelpoker"
     page.theme_mode = ft.ThemeMode.DARK
-    page.padding = 20
-    page.scroll = ft.ScrollMode.AUTO
+    page.padding = 0
+    page.scroll = None
+
+    app_data_dir = os.getenv("FLET_APP_STORAGE_DATA") or "."
+    SAVE_FILE = os.path.join(app_data_dir, "escalero_save.json")
 
     spieler_namen = ["Spieler 1", "Spieler 2"]
     anzahl_kolonnen = 3
     strasse_25_regel = False
     spiel_daten = {}
+    aktiver_spieler = 0
+
+    def is_mobile():
+        w = page.width or 400
+        return w < 700
 
     # --- SPEICHERN & LADEN ---
     def speichere_spielstand():
@@ -36,11 +42,14 @@ def main(page: ft.Page):
                 for s_idx, kols in spiel_daten.items()
             }
         }
-        with open(SAVE_FILE, "w", encoding="utf-8") as f:
-            json.dump(daten_zum_speichern, f, ensure_ascii=False, indent=2)
+        try:
+            with open(SAVE_FILE, "w", encoding="utf-8") as f:
+                json.dump(daten_zum_speichern, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
 
     def lade_spielstand():
-        nonlocal spieler_namen, anzahl_kolonnen, strasse_25_regel, spiel_daten
+        nonlocal spieler_namen, anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler
         if not os.path.exists(SAVE_FILE):
             return False
         try:
@@ -53,6 +62,7 @@ def main(page: ft.Page):
                 int(s_idx): {int(k): v for k, v in kols.items()}
                 for s_idx, kols in geladene_daten["spiel_daten"].items()
             }
+            aktiver_spieler = 0
             return True
         except Exception:
             return False
@@ -60,14 +70,14 @@ def main(page: ft.Page):
     # --- SETUP CONTROLS ---
     kolonnen_radio = ft.RadioGroup(
         value="3",
-        content=ft.Row([
+        content=ft.Column([
             ft.Radio(value="3", label="3 Kolonnen (Escalero)"),
             ft.Radio(value="1", label="1 Kolonne (Einfach)"),
-        ])
+        ], spacing=4)
     )
 
     strasse_switch = ft.Switch(
-        label="Sonderregel: Straße zählt 25 (serviert 30)",
+        label="Straße zählt 25 (serviert 30)",
         value=False
     )
 
@@ -79,7 +89,7 @@ def main(page: ft.Page):
             tf = ft.TextField(
                 value=name,
                 label=f"Spieler {idx + 1}",
-                width=260,
+                expand=True,
                 on_change=lambda e, i=idx: set_spieler_name(i, e.control.value)
             )
             del_btn = ft.IconButton(
@@ -88,7 +98,7 @@ def main(page: ft.Page):
                 disabled=len(spieler_namen) <= 1,
                 on_click=lambda e, i=idx: remove_spieler(i)
             )
-            spieler_liste_col.controls.append(ft.Row([tf, del_btn]))
+            spieler_liste_col.controls.append(ft.Row([tf, del_btn], spacing=6))
         
         add_btn.disabled = len(spieler_namen) >= 8
         page.update()
@@ -114,13 +124,14 @@ def main(page: ft.Page):
     shuffle_btn = ft.OutlinedButton("Auslosen", icon=ft.Icons.SHUFFLE, on_click=auslosen)
 
     def spiel_starten(e=None):
-        nonlocal anzahl_kolonnen, strasse_25_regel, spiel_daten
+        nonlocal anzahl_kolonnen, strasse_25_regel, spiel_daten, aktiver_spieler
         for i in range(len(spieler_namen)):
             if not spieler_namen[i].strip():
                 spieler_namen[i] = f"Spieler {i + 1}"
         
         anzahl_kolonnen = int(kolonnen_radio.value)
         strasse_25_regel = strasse_switch.value
+        aktiver_spieler = 0
         
         spiel_daten = {
             s_idx: {k: {} for k in range(anzahl_kolonnen)}
@@ -137,17 +148,17 @@ def main(page: ft.Page):
     def get_unten_kategorien():
         s_norm, s_serv = (25, 30) if strasse_25_regel else (20, 25)
         return [
-            (f"Straße ({s_norm}/{s_serv})", "strasse", s_norm, s_serv),
-            ("Full House (30/35)", "full", 30, 35),
-            ("Poker (40/45)", "poker", 40, 45),
-            ("Grande (50/80)", "grande", 50, 80),
+            ("Straße", f"{s_norm}/{s_serv}", "strasse", s_norm, s_serv),
+            ("Full House", "30/35", "full", 30, 35),
+            ("Poker", "40/45", "poker", 40, 45),
+            ("Grande", "50/80", "grande", 50, 80),
         ]
 
     def berechne_kolonne(s_idx, kol):
         daten = spiel_daten[s_idx][kol]
-        oben = sum(daten[k] for _, k, _ in OBEN_KATEGORIEN if isinstance(daten.get(k), int))
+        oben = sum(daten[k] for _, _, k, _ in OBEN_KATEGORIEN if isinstance(daten.get(k), int))
         bonus = 35 if oben >= 63 else 0
-        unten = sum(daten[k] for _, k, _, _ in get_unten_kategorien() if isinstance(daten.get(k), int))
+        unten = sum(daten[k] for _, _, k, _, _ in get_unten_kategorien() if isinstance(daten.get(k), int))
         return oben, bonus, oben + bonus + unten
 
     def berechne_partiepunkte():
@@ -173,7 +184,6 @@ def main(page: ft.Page):
         return partiepunkte
 
     def ist_spiel_komplett():
-        # 10 eintragbare Kategorien pro Kolonne (6 oben + 4 unten)
         pflichtfelder = 10 * anzahl_kolonnen * len(spieler_namen)
         eingetragen = sum(
             len(spiel_daten[s][k])
@@ -196,7 +206,6 @@ def main(page: ft.Page):
                 "gesamt": gesamt_punkte
             })
 
-        # Sortieren: bei 3 Kolonnen erst nach Partiepunkten, dann nach Gesamtpunkten
         if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
             rangliste.sort(key=lambda x: (x["partie"], x["gesamt"]), reverse=True)
         else:
@@ -211,43 +220,44 @@ def main(page: ft.Page):
             is_first = (platz == 0)
             
             if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
-                punkte_text = f"{eintrag['partie']} Partie-Pkt  ({eintrag['gesamt']} Pkt)"
+                punkte_text = f"{eintrag['partie']} Partie-Pkt ({eintrag['gesamt']})"
             else:
-                punkte_text = f"{eintrag['gesamt']} Punkte"
+                punkte_text = f"{eintrag['gesamt']} Pkt"
 
             karten_liste.controls.append(
                 ft.Container(
-                    width=450,
-                    padding=15,
+                    padding=14,
                     bgcolor=ft.Colors.AMBER_900 if is_first else ft.Colors.GREY_900,
                     border=ft.Border.all(2 if is_first else 1, ft.Colors.AMBER_400 if is_first else ft.Colors.GREY_700),
                     border_radius=12,
                     content=ft.Row([
                         ft.Row([
-                            ft.Text(icon, size=24),
-                            ft.Text(eintrag["name"], size=18, weight=ft.FontWeight.BOLD)
-                        ], spacing=12),
-                        ft.Text(punkte_text, size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_200 if is_first else ft.Colors.WHITE)
+                            ft.Text(icon, size=22),
+                            ft.Text(eintrag["name"], size=16, weight=ft.FontWeight.BOLD)
+                        ], spacing=10),
+                        ft.Text(punkte_text, size=14, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_200 if is_first else ft.Colors.WHITE)
                     ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
                 )
             )
 
         page.add(
-            ft.Container(
-                alignment=ft.Alignment.CENTER,
-                padding=ft.Padding.only(top=20),
-                content=ft.Column([
-                    ft.Text("🏆 Partie beendet!", size=32, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400),
-                    ft.Text(f"Herzlichen Glückwunsch, {sieger['name']}!", size=20),
-                    ft.Container(height=15),
-                    karten_liste,
-                    ft.Container(height=25),
-                    ft.Row([
-                        ft.Button("Revanche (gleiche Spieler)", icon=ft.Icons.REPLAY, on_click=spiel_starten, height=45),
-                        ft.OutlinedButton("Zurück zum Block", icon=ft.Icons.GRID_ON, on_click=lambda e: zeige_spielbrett(), height=45),
-                        ft.OutlinedButton("Hauptmenü", icon=ft.Icons.HOME, on_click=lambda e: zeige_setup(), height=45),
-                    ], alignment=ft.MainAxisAlignment.CENTER, spacing=12)
-                ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+            ft.SafeArea(
+                expand=True,
+                content=ft.Container(
+                    padding=16,
+                    content=ft.Column([
+                        ft.Text("🏆 Partie beendet!", size=26, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400),
+                        ft.Text(f"Glückwunsch, {sieger['name']}!", size=18),
+                        ft.Container(height=10),
+                        karten_liste,
+                        ft.Container(height=20),
+                        ft.Column([
+                            ft.Button("Revanche (gleiche Spieler)", icon=ft.Icons.REPLAY, on_click=spiel_starten, height=48, width=300),
+                            ft.OutlinedButton("Zurück zum Block", icon=ft.Icons.GRID_ON, on_click=lambda e: zeige_spielbrett(), height=48, width=300),
+                            ft.OutlinedButton("Hauptmenü", icon=ft.Icons.HOME, on_click=lambda e: zeige_setup(), height=48, width=300),
+                        ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=10)
+                    ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, scroll=ft.ScrollMode.AUTO)
+                )
             )
         )
         page.update()
@@ -272,8 +282,9 @@ def main(page: ft.Page):
                 punkte = anzahl * basis_wert
                 buttons.append(
                     ft.Button(
-                        f"{anzahl}x  ({punkte} Pkt)",
-                        width=220,
+                        f"{anzahl}x   ({punkte} Pkt)",
+                        width=240,
+                        height=46,
                         on_click=lambda e, p=punkte: wert_setzen(p)
                     )
                 )
@@ -281,14 +292,16 @@ def main(page: ft.Page):
             buttons.append(
                 ft.Button(
                     f"Nachgeworfen ({basis_wert} Pkt)",
-                    width=220,
+                    width=240,
+                    height=48,
                     on_click=lambda e, p=basis_wert: wert_setzen(p)
                 )
             )
             buttons.append(
                 ft.Button(
                     f"Serviert ({serviert_wert} Pkt)",
-                    width=220,
+                    width=240,
+                    height=48,
                     bgcolor=ft.Colors.AMBER_800,
                     color=ft.Colors.WHITE,
                     on_click=lambda e, p=serviert_wert: wert_setzen(p)
@@ -298,7 +311,8 @@ def main(page: ft.Page):
         buttons.append(
             ft.OutlinedButton(
                 "Streichen (—)",
-                width=220,
+                width=240,
+                height=46,
                 on_click=lambda e: wert_setzen(0)
             )
         )
@@ -311,8 +325,10 @@ def main(page: ft.Page):
                 )
             )
 
+        kol_bez = ["I", "II", "III"][kol] if anzahl_kolonnen == 3 else "1"
         dialog = ft.AlertDialog(
-            title=ft.Text(f"{spieler_namen[s_idx]} · K{kol+1}\n{cat_label}", size=16),
+            title=ft.Text(f"{spieler_namen[s_idx]} · Kol. {kol_bez}
+{cat_label}", size=17, weight=ft.FontWeight.BOLD),
             content=ft.Column(buttons, tight=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
         )
         page.overlay.clear()
@@ -320,154 +336,251 @@ def main(page: ft.Page):
         dialog.open = True
         page.update()
 
-    # --- SPIELBRETT ---
-    def zeige_spielbrett():
-        page.controls.clear()
+    # --- SPIELBRETT (HANDY & DESKTOP RESPONSIVE) ---
+    def waehle_spieler(idx):
+        nonlocal aktiver_spieler
+        aktiver_spieler = idx
+        zeige_spielbrett()
+
+    def baue_spieler_tabelle(s_idx, kompakte_breite=False):
         unten_kats = get_unten_kategorien()
-        partiepunkte = berechne_partiepunkte()
-
         alle_zeilen = []
-        for label, key, faktor in OBEN_KATEGORIEN:
-            alle_zeilen.append(("oben", label, key, faktor, None))
-        alle_zeilen.append(("sum", "Oben Gesamt", "sum_oben", 0, None))
-        alle_zeilen.append(("sum", "Bonus (+35 ab 63)", "bonus", 0, None))
-        for label, key, norm, serv in unten_kats:
-            alle_zeilen.append(("unten", label, key, norm, serv))
-        alle_zeilen.append(("total", "KOLONNE GESAMT", "total", 0, None))
+        for label, sub, key, faktor in OBEN_KATEGORIEN:
+            alle_zeilen.append(("oben", label, sub, key, faktor, None))
+        alle_zeilen.append(("sum", "Oben", "", "sum_oben", 0, None))
+        alle_zeilen.append(("sum", "Bonus", "+35 ab 63", "bonus", 0, None))
+        for label, sub, key, norm, serv in unten_kats:
+            alle_zeilen.append(("unten", label, sub, key, norm, serv))
+        alle_zeilen.append(("total", "GESAMT", "", "total", 0, None))
 
-        header = ft.Row([
-            ft.Row([
-                ft.Text("🎲 Escalero", size=24, weight=ft.FontWeight.BOLD),
-                ft.Text(
-                    f"({len(spieler_namen)} Spieler · {anzahl_kolonnen} Kolonnen" + (" · Straße 25)" if strasse_25_regel else ")"),
-                    color=ft.Colors.GREY_400
-                ),
-                ft.Icon(ft.Icons.CLOUD_DONE, color=ft.Colors.GREEN_400, size=18, tooltip="Automatisch gespeichert")
-            ]),
-            ft.Row([
-                ft.OutlinedButton("🏆 Auswertung", on_click=zeige_win_screen),
-                ft.Button("Menü", icon=ft.Icons.HOME, on_click=lambda e: zeige_setup())
-            ], spacing=10)
-        ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+        zeilen_controls = []
+        row_height = 46 if kompakte_breite else 40
 
-        kat_spalte = ft.Column(spacing=4)
-        kat_spalte.controls.append(
+        # Kopfzeile mit Kolonnen (I, II, III)
+        header_cells = [
             ft.Container(
-                height=74, 
-                width=170, 
-                alignment=ft.Alignment.BOTTOM_LEFT, 
-                content=ft.Text("Figur", weight=ft.FontWeight.BOLD)
+                expand=kompakte_breite,
+                width=None if kompakte_breite else 155,
+                height=34,
+                alignment=ft.Alignment.CENTER_LEFT,
+                padding=ft.Padding.only(left=6),
+                content=ft.Text("Figur", size=13, weight=ft.FontWeight.BOLD, color=ft.Colors.GREY_400)
             )
-        )
-
-        for typ, label, _, _, _ in alle_zeilen:
-            is_highlight = typ in ["sum", "total"]
-            kat_spalte.controls.append(
+        ]
+        for kol in range(anzahl_kolonnen):
+            kol_name = ["I", "II", "III"][kol] if anzahl_kolonnen == 3 else "Punkte"
+            header_cells.append(
                 ft.Container(
-                    height=40,
-                    width=170,
+                    expand=kompakte_breite,
+                    width=None if kompakte_breite else 66,
+                    height=34,
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Text(kol_name, size=14, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_300)
+                )
+            )
+        zeilen_controls.append(ft.Row(header_cells, spacing=5))
+
+        # Datenzeilen
+        kol_ergebnisse = [berechne_kolonne(s_idx, k) for k in range(anzahl_kolonnen)]
+
+        for typ, label, sub, key, val1, val2 in alle_zeilen:
+            is_highlight = typ in ["sum", "total"]
+            label_texts = [ft.Text(label, size=14 if kompakte_breite else 13, weight=ft.FontWeight.BOLD if is_highlight else ft.FontWeight.W_500)]
+            if sub:
+                label_texts.append(ft.Text(sub, size=10, color=ft.Colors.GREY_400))
+
+            row_cells = [
+                ft.Container(
+                    expand=kompakte_breite,
+                    width=None if kompakte_breite else 155,
+                    height=row_height,
                     padding=ft.Padding.only(left=8),
                     bgcolor=ft.Colors.BLUE_GREY_900 if is_highlight else ft.Colors.GREY_900,
-                    border_radius=5,
+                    border_radius=6,
                     alignment=ft.Alignment.CENTER_LEFT,
-                    content=ft.Text(
-                        label,
-                        size=13,
-                        weight=ft.FontWeight.BOLD if is_highlight else ft.FontWeight.NORMAL
-                    )
+                    content=ft.Column(label_texts, spacing=0, alignment=ft.MainAxisAlignment.CENTER)
                 )
-            )
-
-        spieler_row = ft.Row(spacing=15, scroll=ft.ScrollMode.ALWAYS, vertical_alignment=ft.CrossAxisAlignment.START)
-
-        for s_idx, name in enumerate(spieler_namen):
-            kol_row = ft.Row(spacing=4)
-            gesamt_alle_kols = 0
+            ]
 
             for kol in range(anzahl_kolonnen):
-                oben_sum, bonus_val, kol_total = berechne_kolonne(s_idx, kol)
-                gesamt_alle_kols += kol_total
+                oben_sum, bonus_val, kol_total = kol_ergebnisse[kol]
+                if typ in ["sum", "total"]:
+                    anzeige = str(oben_sum) if key == "sum_oben" else (str(bonus_val) if key == "bonus" else str(kol_total))
+                    row_cells.append(
+                        ft.Container(
+                            expand=kompakte_breite,
+                            width=None if kompakte_breite else 66,
+                            height=row_height,
+                            bgcolor=ft.Colors.BLUE_GREY_900,
+                            border_radius=6,
+                            alignment=ft.Alignment.CENTER,
+                            content=ft.Text(anzeige, weight=ft.FontWeight.BOLD, size=15 if key == "total" else 14)
+                        )
+                    )
+                else:
+                    eintrag = spiel_daten[s_idx][kol].get(key)
+                    if eintrag is None:
+                        text_str = ""
+                        bg = ft.Colors.GREY_900
+                        txt_col = ft.Colors.WHITE
+                    elif eintrag == 0:
+                        text_str = "—"
+                        bg = ft.Colors.GREY_800
+                        txt_col = ft.Colors.RED_300
+                    else:
+                        text_str = str(eintrag)
+                        is_serviert = (typ == "unten" and eintrag == val2)
+                        bg = ft.Colors.AMBER_900 if is_serviert else ft.Colors.TEAL_900
+                        txt_col = ft.Colors.AMBER_200 if is_serviert else ft.Colors.WHITE
 
-                spalte = ft.Column(spacing=4)
-                kol_name = ["I", "II", "III"][kol] if anzahl_kolonnen == 3 else "Punkte"
-                spalte.controls.append(
+                    row_cells.append(
+                        ft.Container(
+                            expand=kompakte_breite,
+                            width=None if kompakte_breite else 66,
+                            height=row_height,
+                            bgcolor=bg,
+                            border=ft.Border.all(1, ft.Colors.GREY_700),
+                            border_radius=6,
+                            alignment=ft.Alignment.CENTER,
+                            content=ft.Text(text_str, weight=ft.FontWeight.BOLD, color=txt_col, size=15),
+                            on_click=lambda e, s=s_idx, k=kol, ck=key, cl=label, v1=val1, v2=val2: oeffne_auswahl(s, k, ck, cl, v1, v2)
+                        )
+                    )
+
+            zeilen_controls.append(ft.Row(row_cells, spacing=5))
+
+        return ft.Column(zeilen_controls, spacing=5)
+
+    def zeige_spielbrett():
+        page.controls.clear()
+        partiepunkte = berechne_partiepunkte()
+        mobil = is_mobile()
+
+        if mobil:
+            # --- HANDY ANSICHT (1 Spieler auf volle Bildschirmbreite + Spieler-Umschalter) ---
+            header = ft.Row([
+                ft.Text("🎲 Escalero", size=20, weight=ft.FontWeight.BOLD),
+                ft.Row([
+                    ft.IconButton(icon=ft.Icons.EMOJI_EVENTS, icon_color=ft.Colors.AMBER_400, tooltip="Auswertung", on_click=zeige_win_screen),
+                    ft.IconButton(icon=ft.Icons.HOME, tooltip="Hauptmenü", on_click=lambda e: zeige_setup()),
+                ], spacing=0)
+            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+
+            # Horizontal scrollbare Spieler-Tabs oben
+            tabs_row = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=8)
+            for idx, name in enumerate(spieler_namen):
+                is_active = (idx == aktiver_spieler)
+                gesamt_s = sum(berechne_kolonne(idx, k)[2] for k in range(anzahl_kolonnen))
+                if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
+                    sub_info = f"{partiepunkte[idx]} P-Pkt · {gesamt_s}"
+                else:
+                    sub_info = f"{gesamt_s} Pkt"
+
+                tabs_row.controls.append(
                     ft.Container(
-                        height=30, width=68, alignment=ft.Alignment.CENTER,
-                        content=ft.Text(kol_name, weight=ft.FontWeight.BOLD, color=ft.Colors.GREY_400)
+                        padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+                        bgcolor=ft.Colors.AMBER_800 if is_active else ft.Colors.GREY_800,
+                        border=ft.Border.all(1.5 if is_active else 1, ft.Colors.AMBER_300 if is_active else ft.Colors.GREY_700),
+                        border_radius=10,
+                        on_click=lambda e, i=idx: waehle_spieler(i),
+                        content=ft.Column([
+                            ft.Text(name, size=14, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+                            ft.Text(sub_info, size=11, color=ft.Colors.AMBER_100 if is_active else ft.Colors.GREY_400)
+                        ], spacing=1, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
                     )
                 )
 
-                for typ, label, key, val1, val2 in alle_zeilen:
-                    if typ in ["sum", "total"]:
-                        anzeige = str(oben_sum) if key == "sum_oben" else (str(bonus_val) if key == "bonus" else str(kol_total))
-                        spalte.controls.append(
-                            ft.Container(
-                                height=40, width=68,
-                                bgcolor=ft.Colors.BLUE_GREY_900,
-                                border_radius=5,
-                                alignment=ft.Alignment.CENTER,
-                                content=ft.Text(anzeige, weight=ft.FontWeight.BOLD, size=14)
-                            )
-                        )
-                    else:
-                        eintrag = spiel_daten[s_idx][kol].get(key)
-                        if eintrag is None:
-                            text_str = ""
-                            bg = ft.Colors.GREY_900
-                            txt_col = ft.Colors.WHITE
-                        elif eintrag == 0:
-                            text_str = "—"
-                            bg = ft.Colors.GREY_800
-                            txt_col = ft.Colors.RED_300
-                        else:
-                            text_str = str(eintrag)
-                            is_serviert = (typ == "unten" and eintrag == val2)
-                            bg = ft.Colors.AMBER_900 if is_serviert else ft.Colors.TEAL_900
-                            txt_col = ft.Colors.AMBER_200 if is_serviert else ft.Colors.WHITE
-
-                        zelle = ft.Container(
-                            height=40, width=68,
-                            bgcolor=bg,
-                            border=ft.Border.all(1, ft.Colors.GREY_700),
-                            border_radius=5,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Text(text_str, weight=ft.FontWeight.BOLD, color=txt_col, size=14),
-                            on_click=lambda e, s=s_idx, k=kol, ck=key, cl=label, v1=val1, v2=val2: oeffne_auswahl(s, k, ck, cl, v1, v2)
-                        )
-                        spalte.controls.append(zelle)
-
-                kol_row.controls.append(spalte)
-
-            if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
-                status_badge = ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=8, vertical=2),
-                    bgcolor=ft.Colors.AMBER_800 if partiepunkte[s_idx] > 0 else ft.Colors.GREY_800,
-                    border_radius=12,
-                    content=ft.Text(f"{partiepunkte[s_idx]} Partie-Pkt", size=12, weight=ft.FontWeight.BOLD)
+            # Navigation Vorheriger / Nächster Spieler unten
+            prev_idx = (aktiver_spieler - 1) % len(spieler_namen)
+            next_idx = (aktiver_spieler + 1) % len(spieler_namen)
+            nav_bar = ft.Row([
+                ft.OutlinedButton(
+                    f"◀ {spieler_namen[prev_idx]}",
+                    expand=True,
+                    disabled=len(spieler_namen) <= 1,
+                    on_click=lambda e: waehle_spieler(prev_idx)
+                ),
+                ft.Button(
+                    f"{spieler_namen[next_idx]} ▶",
+                    expand=True,
+                    disabled=len(spieler_namen) <= 1,
+                    on_click=lambda e: waehle_spieler(next_idx)
                 )
-            else:
-                status_badge = ft.Text(f"Σ {gesamt_alle_kols}", size=14, color=ft.Colors.AMBER_400, weight=ft.FontWeight.BOLD)
+            ], spacing=10)
 
-            karte = ft.Container(
-                padding=10,
-                border=ft.Border.all(1, ft.Colors.GREY_700),
-                border_radius=10,
-                content=ft.Column([
-                    ft.Row([
-                        ft.Text(name, size=16, weight=ft.FontWeight.BOLD),
-                        status_badge
-                    ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    kol_row
-                ], spacing=6)
+            page.add(
+                ft.SafeArea(
+                    expand=True,
+                    content=ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                        content=ft.Column([
+                            header,
+                            tabs_row,
+                            ft.Divider(height=6),
+                            ft.Container(
+                                expand=True,
+                                content=ft.Column(
+                                    [baue_spieler_tabelle(aktiver_spieler, kompakte_breite=True)],
+                                    scroll=ft.ScrollMode.AUTO
+                                )
+                            ),
+                            nav_bar
+                        ], spacing=6, expand=True)
+                    )
+                )
             )
-            spieler_row.controls.append(karte)
+        else:
+            # --- DESKTOP ANSICHT (Alle Spieler nebeneinander) ---
+            header = ft.Row([
+                ft.Row([
+                    ft.Text("🎲 Escalero", size=24, weight=ft.FontWeight.BOLD),
+                    ft.Text(
+                        f"({len(spieler_namen)} Spieler · {anzahl_kolonnen} Kolonnen" + (" · Straße 25)" if strasse_25_regel else ")"),
+                        color=ft.Colors.GREY_400
+                    ),
+                ]),
+                ft.Row([
+                    ft.OutlinedButton("🏆 Auswertung", on_click=zeige_win_screen),
+                    ft.Button("Menü", icon=ft.Icons.HOME, on_click=lambda e: zeige_setup())
+                ], spacing=10)
+            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
-        spielfeld = ft.Row([
-            kat_spalte,
-            ft.Container(content=spieler_row, expand=True)
-        ], vertical_alignment=ft.CrossAxisAlignment.START)
+            spieler_cards = ft.Row(spacing=15, scroll=ft.ScrollMode.ALWAYS, vertical_alignment=ft.CrossAxisAlignment.START)
+            for s_idx, name in enumerate(spieler_namen):
+                gesamt_s = sum(berechne_kolonne(s_idx, k)[2] for k in range(anzahl_kolonnen))
+                if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
+                    badge = ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+                        bgcolor=ft.Colors.AMBER_800 if partiepunkte[s_idx] > 0 else ft.Colors.GREY_800,
+                        border_radius=12,
+                        content=ft.Text(f"{partiepunkte[s_idx]} Partie-Pkt", size=12, weight=ft.FontWeight.BOLD)
+                    )
+                else:
+                    badge = ft.Text(f"Σ {gesamt_s}", size=14, color=ft.Colors.AMBER_400, weight=ft.FontWeight.BOLD)
 
-        page.add(header, ft.Divider(), spielfeld)
+                spieler_cards.controls.append(
+                    ft.Container(
+                        padding=10,
+                        border=ft.Border.all(1, ft.Colors.GREY_700),
+                        border_radius=10,
+                        content=ft.Column([
+                            ft.Row([ft.Text(name, size=16, weight=ft.FontWeight.BOLD), badge], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                            baue_spieler_tabelle(s_idx, kompakte_breite=False)
+                        ], spacing=6)
+                    )
+                )
+
+            page.add(
+                ft.Container(
+                    padding=20,
+                    expand=True,
+                    content=ft.Column([
+                        header,
+                        ft.Divider(),
+                        ft.Container(content=spieler_cards, expand=True)
+                    ], expand=True)
+                )
+            )
         page.update()
 
     # --- SETUP ---
@@ -476,29 +589,38 @@ def main(page: ft.Page):
         render_spieler_inputs()
         
         action_buttons = [
-            ft.Button("Neues Spiel starten", icon=ft.Icons.PLAY_ARROW, on_click=spiel_starten, height=45)
+            ft.Button("Neues Spiel starten", icon=ft.Icons.PLAY_ARROW, on_click=spiel_starten, height=48, expand=True)
         ]
         
         if os.path.exists(SAVE_FILE):
             action_buttons.append(
                 ft.OutlinedButton(
-                    "Letztes Spiel fortsetzen", 
+                    "Fortsetzen", 
                     icon=ft.Icons.RESTORE, 
                     on_click=spiel_fortsetzen, 
-                    height=45
+                    height=48,
+                    expand=True
                 )
             )
 
         page.add(
-            ft.Text("🎲 Escalero — Würfelpoker", size=28, weight=ft.FontWeight.BOLD),
-            ft.Text("Der Erste in der Liste beginnt.", color=ft.Colors.GREY_400),
-            ft.Row([add_btn, shuffle_btn], spacing=10),
-            spieler_liste_col,
-            ft.Divider(),
-            kolonnen_radio,
-            strasse_switch,
-            ft.Container(height=10),
-            ft.Row(action_buttons, spacing=15)
+            ft.SafeArea(
+                expand=True,
+                content=ft.Container(
+                    padding=16,
+                    content=ft.Column([
+                        ft.Text("🎲 Escalero", size=26, weight=ft.FontWeight.BOLD),
+                        ft.Text("Der Erste in der Liste beginnt.", size=13, color=ft.Colors.GREY_400),
+                        ft.Row([add_btn, shuffle_btn], spacing=10),
+                        spieler_liste_col,
+                        ft.Divider(),
+                        kolonnen_radio,
+                        strasse_switch,
+                        ft.Container(height=8),
+                        ft.Row(action_buttons, spacing=10)
+                    ], scroll=ft.ScrollMode.AUTO, spacing=10)
+                )
+            )
         )
         page.update()
 
