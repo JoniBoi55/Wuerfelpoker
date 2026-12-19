@@ -80,7 +80,7 @@ def main(page: ft.Page):
                     rainbow_text,
                     sub_text,
                     ft.Container(height=20),
-                    ft.ElevatedButton(
+                    ft.Button(
                         "Weiter",
                         bgcolor=ft.Colors.BLACK,
                         color=ft.Colors.WHITE,
