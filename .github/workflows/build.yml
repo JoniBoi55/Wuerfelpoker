@@ -18,7 +18,7 @@ jobs:
           runner-python-version: "3.12"
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
-          verbose: 1
+          extra-args: "-vv"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -37,7 +37,7 @@ jobs:
           runner-python-version: "3.12"
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
-          verbose: 1
+          extra-args: "-vv"
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
