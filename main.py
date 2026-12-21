@@ -52,7 +52,8 @@ def main(page: ft.Page):
             src="easter.png",
             width=180,
             height=180,
-            fit=ft.ImageFit.CONTAIN,
+            fit=ft.BoxFit.CONTAIN,
+            border_radius=16,
         )
 
         rainbow_text = ft.Text(
