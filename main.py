@@ -53,7 +53,6 @@ def main(page: ft.Page):
             width=180,
             height=180,
             fit=ft.BoxFit.CONTAIN,
-            border_radius=16,
         )
 
         rainbow_text = ft.Text(
