@@ -2,6 +2,7 @@ import os
 import json
 import time
 import random
+import asyncio
 import threading
 import flet as ft
 
@@ -96,18 +97,17 @@ def main(page: ft.Page):
         page.overlay.append(egg_overlay)
         page.update()
 
-        def flash_loop():
-            idx = 0
-            while flashing["active"]:
+        async def flash_loop():
+            idx = 1
+            while flashing["active"] and egg_overlay in page.overlay:
+                await asyncio.sleep(0.18)
+                if not flashing["active"]:
+                    break
                 egg_overlay.bgcolor = RAINBOW_COLORS[idx % len(RAINBOW_COLORS)]
                 idx += 1
-                try:
-                    page.update()
-                except Exception:
-                    break
-                time.sleep(0.18)
+                egg_overlay.update()
 
-        threading.Thread(target=flash_loop, daemon=True).start()
+        page.run_task(flash_loop)
         
     def check_buben_easter_egg(s_idx):
         # Nur bei 3 Kolonnen auslösen: 5 Buben = 15 Punkte in Kategorie "B"
