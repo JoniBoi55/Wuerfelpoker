@@ -22,7 +22,7 @@ jobs:
         with:
           name: Escalero-Android-APK
           path: build/apk/*.apk
-
+          
   build-windows:
     runs-on: windows-latest
     steps:
@@ -34,13 +34,17 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install flet pyinstaller
+          pip install flet pyinstaller pillow
+      - name: Convert icon.png to icon.ico
+        run: |
+          python -c "from PIL import Image; img = Image.open('assets/icon.png'); img.save('assets/icon.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])"
       - name: Build Single-File Windows EXE
         run: |
-          flet pack main.py --name Escalero --product-name "Escalero" --product-version "0.1.0"
+          flet pack main.py --name Escalero --icon assets/icon.ico --product-name "Escalero" --product-version "0.1.0"
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: Escalero-Windows
           path: dist/Escalero.exe
           if-no-files-found: error
+
