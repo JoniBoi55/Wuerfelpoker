@@ -110,19 +110,17 @@ def main(page: ft.Page):
         threading.Thread(target=flash_loop, daemon=True).start()
 
     def check_buben_easter_egg(s_idx):
-        # 5 Buben = 5 * 3 = 15 Punkte in Kategorie "B"
-        if anzahl_kolonnen == 1:
-            hat_alle_buben = spiel_daten[s_idx][0].get("B") == 15
-        else:
-            hat_alle_buben = all(
-                spiel_daten[s_idx][k].get("B") == 15 for k in range(anzahl_kolonnen)
-            )
+    # Nur bei 3 Kolonnen auslösen: 5 Buben = 15 Punkte in Kategorie "B"
+    hat_alle_buben = anzahl_kolonnen == 3 and all(
+        spiel_daten[s_idx][k].get("B") == 15 for k in range(3)
+    )
 
-        if hat_alle_buben and s_idx not in easter_egg_triggered:
-            easter_egg_triggered.add(s_idx)
-            trigger_rainbow_easter_egg(spieler_namen[s_idx])
-        elif not hat_alle_buben and s_idx in easter_egg_triggered:
-            easter_egg_triggered.remove(s_idx)
+    if hat_alle_buben and s_idx not in easter_egg_triggered:
+        easter_egg_triggered.add(s_idx)
+        trigger_rainbow_easter_egg(spieler_namen[s_idx])
+    elif not hat_alle_buben:
+        easter_egg_triggered.discard(s_idx)
+
 
     # --- SPEICHERN & LADEN ---
     def speichere_spielstand():
