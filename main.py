@@ -48,6 +48,13 @@ def main(page: ft.Page):
     def trigger_rainbow_easter_egg(spieler_name):
         flashing = {"active": True}
 
+        easter_img = ft.Image(
+            src="easter.png",
+            width=180,
+            height=180,
+            fit=ft.ImageFit.CONTAIN,
+        )
+
         rainbow_text = ft.Text(
             "GAY",
             size=76,
@@ -78,6 +85,7 @@ def main(page: ft.Page):
             on_click=close_egg,
             content=ft.Column(
                 [
+                    easter_img,
                     rainbow_text,
                     sub_text,
                     ft.Container(height=20),
@@ -717,4 +725,4 @@ def main(page: ft.Page):
 
     zeige_setup()
 
-ft.run(main)
+ft.run(main, assets_dir="assets")
