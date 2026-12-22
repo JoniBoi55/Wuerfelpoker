@@ -1,0 +1,26 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build APK
+        uses: flet-dev/flet-build-action@v1
+        with:
+          target: apk
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
+          build-number: ${{ github.run_number }}
+          extra-args: "-vv"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escalero-Android-APK
+          path: build/apk/*.apk
+          if-no-files-found: error
