@@ -57,7 +57,7 @@ jobs:
           path: dist/Escalero.exe
           if-no-files-found: error
 
-  build-macos:
+  build-apple:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
@@ -82,11 +82,6 @@ jobs:
           name: Escalero-macOS
           path: Escalero-macOS.zip
           if-no-files-found: error
-
-  build-ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
 
       - name: Build iOS App (Unsigned Simulator Bundle)
         uses: flet-dev/flet-build-action@v1
