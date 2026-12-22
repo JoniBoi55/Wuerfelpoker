@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
       - name: Build APK
         id: build
         uses: flet-dev/flet-build-action@v1
@@ -17,33 +18,95 @@ jobs:
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
           extra-args: "-vv"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Escalero-Android-APK
           path: build/apk/*.apk
+          if-no-files-found: error
 
   build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install flet pyinstaller pillow
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+
       - name: Convert icon.png to icon.ico
         run: |
-          python -c "from PIL import Image; img = Image.open('assets/icon.png'); img.save('assets/icon.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])"
+          python -c "from PIL import Image; img = Image.open('assets/icon.png').convert('RGBA'); img.save('assets/icon.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])"
+
       - name: Build Single-File Windows EXE
         run: |
           flet pack main.py --name Escalero --icon assets/icon.ico --add-data "assets;assets" --product-name "Escalero" --product-version "0.1.0"
+
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: Escalero-Windows
           path: dist/Escalero.exe
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build macOS App
+        uses: flet-dev/flet-build-action@v1
+        with:
+          target: macos
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
+          build-number: ${{ github.run_number }}
+          extra-args: "-vv"
+
+      - name: Package macOS App
+        run: |
+          cd build/macos
+          zip -r ../../Escalero-macOS.zip *.app
+
+      - name: Upload macOS App
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escalero-macOS
+          path: Escalero-macOS.zip
+          if-no-files-found: error
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build iOS App (Unsigned)
+        uses: flet-dev/flet-build-action@v1
+        with:
+          target: ipa
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
+          build-number: ${{ github.run_number }}
+          extra-args: "--no-codesign -vv"
+
+      - name: Package Unsigned iOS Build
+        run: |
+          mkdir -p build/ios-artifact
+          cp -r build/ipa/* build/ios-artifact/ || cp -r build/ios/iphoneos/*.app build/ios-artifact/
+          cd build/ios-artifact
+          zip -r ../../Escalero-iOS-Unsigned.zip .
+
+      - name: Upload iOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Escalero-iOS-Unsigned
+          path: Escalero-iOS-Unsigned.zip
           if-no-files-found: error
