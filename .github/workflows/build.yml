@@ -88,21 +88,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build iOS App (Unsigned)
+      - name: Build iOS App (Unsigned Simulator Bundle)
         uses: flet-dev/flet-build-action@v1
         with:
-          target: ipa
+          target: ios-simulator
           runner-python-version: "3.12"
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
-          extra-args: "--no-codesign -vv"
+          extra-args: "-vv"
 
       - name: Package Unsigned iOS Build
         run: |
-          mkdir -p build/ios-artifact
-          cp -r build/ipa/* build/ios-artifact/ || cp -r build/ios/iphoneos/*.app build/ios-artifact/
-          cd build/ios-artifact
-          zip -r ../../Escalero-iOS-Unsigned.zip .
+          cd build/ios-simulator
+          zip -r ../../Escalero-iOS-Unsigned.zip *.app
 
       - name: Upload iOS Artifact
         uses: actions/upload-artifact@v4
