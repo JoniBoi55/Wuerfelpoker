@@ -29,7 +29,13 @@ jobs:
             cd build/flutter
             flutter pub get
             find /Users/runner/.pub-cache -name "PathMonitorConnectivityProvider.swift" -exec sed -i '' -E 's/[A-Za-z0-9_]+\.isUltraConstrained/false/g' {} +
-            find /Users/runner/.pub-cache -name "FPPDeviceInfoPlusPlugin.m" -exec sed -i '' -E 's/\[[^]]+ isiOSAppOnVision\]/NO/g; s/[A-Za-z0-9_]+\.isiOSAppOnVision/NO/g' {} +
+            find /Users/runner/.pub-cache -name "FPPDeviceInfoPlusPlugin.m" -exec python3 -c '
+          import sys
+          for p in sys.argv[1:]:
+              s = open(p).read()
+              shim = "@import Foundation;\n@interface NSProcessInfo (Compat)\n- (BOOL)isiOSAppOnVision;\n@end\n@implementation NSProcessInfo (Compat)\n- (BOOL)isiOSAppOnVision { return NO; }\n@end\n"
+              open(p, "w").write(shim + s)
+          ' {} +
             flutter build ios --release --no-codesign
             cd "${{ github.workspace }}"
             APP_PATH=$(find build -name "*.app" | head -n 1)
