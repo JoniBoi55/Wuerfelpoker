@@ -18,11 +18,20 @@ jobs:
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
           extra-args: "-vv"
-
+          
       - name: Package Unsigned iOS IPA
         run: |
           mkdir -p Payload
-          cp -r build/flutter/build/ios/archive/*.xcarchive/Products/Applications/*.app Payload/
+          APP_PATH=$(find build -name "*.app" -path "*iphoneos*" -o -name "*.app" -path "*.xcarchive*" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            FLUTTER_BIN=$(find /Users/runner/flutter -name "flutter" -type f -perm +111 | head -n 1)
+            export PATH="$(dirname "$FLUTTER_BIN"):$PATH"
+            cd build/flutter
+            flutter build ios --release --no-codesign
+            cd "${{ github.workspace }}"
+            APP_PATH=$(find build -name "*.app" | head -n 1)
+          fi
+          cp -r "$APP_PATH" Payload/
           zip -r "${{ github.workspace }}/Escalero-iOS-Unsigned.ipa" Payload
 
       - name: Upload Unsigned iOS IPA
