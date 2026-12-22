@@ -27,12 +27,15 @@ jobs:
             FLUTTER_BIN=$(find /Users/runner/flutter -name "flutter" -type f -perm +111 | head -n 1)
             export PATH="$(dirname "$FLUTTER_BIN"):$PATH"
             cd build/flutter
+            flutter pub get
+            find /Users/runner/.pub-cache -name "PathMonitorConnectivityProvider.swift" -exec sed -i '' 's/path\.isUltraConstrained/false/g' {} +
             flutter build ios --release --no-codesign
             cd "${{ github.workspace }}"
             APP_PATH=$(find build -name "*.app" | head -n 1)
           fi
           cp -r "$APP_PATH" Payload/
           zip -r "${{ github.workspace }}/Escalero-iOS-Unsigned.ipa" Payload
+
 
       - name: Upload Unsigned iOS IPA
         uses: actions/upload-artifact@v4
