@@ -25,6 +25,8 @@ jobs:
 
       - name: Build Unsigned iOS App & Package IPA
         run: |
+          FLUTTER_BIN=$(find /Users/runner/flutter -name "flutter" -type f -perm +111 | head -n 1)
+          export PATH="$(dirname "$FLUTTER_BIN"):$PATH"
           cd build/flutter
           flutter build ios --release --no-codesign
           mkdir -p Payload
