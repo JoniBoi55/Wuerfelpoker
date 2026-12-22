@@ -5,15 +5,11 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-15-intel
-    
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
 
-      # --- OPTION 1: UNSIGNED .IPA (No Apple Developer Account Needed) ---
-      # Runs flet build ipa to generate the Flutter project & bundle assets,
-      # then rebuilds the iOS target with --no-codesign and wraps it into an .ipa.
-      - name: Generate Flet iOS Project
+      - name: Build Flet iOS Archive
         continue-on-error: true
         uses: flet-dev/flet-build-action@v1
         with:
@@ -23,14 +19,10 @@ jobs:
           build-number: ${{ github.run_number }}
           extra-args: "-vv"
 
-      - name: Build Unsigned iOS App & Package IPA
+      - name: Package Unsigned iOS IPA
         run: |
-          FLUTTER_BIN=$(find /Users/runner/flutter -name "flutter" -type f -perm +111 | head -n 1)
-          export PATH="$(dirname "$FLUTTER_BIN"):$PATH"
-          cd build/flutter
-          flutter build ios --release --no-codesign
           mkdir -p Payload
-          cp -r build/ios/iphoneos/*.app Payload/
+          cp -r build/flutter/build/ios/archive/*.xcarchive/Products/Applications/*.app Payload/
           zip -r "${{ github.workspace }}/Escalero-iOS-Unsigned.ipa" Payload
 
       - name: Upload Unsigned iOS IPA
@@ -39,37 +31,3 @@ jobs:
           name: Escalero-iOS-Unsigned
           path: Escalero-iOS-Unsigned.ipa
           if-no-files-found: error
-
-      # --- OPTION 2: SIGNED .IPA (Uncomment if using Apple Developer Secrets) ---
-      # - name: Import Certificates & Provisioning Profile
-      #   uses: apple-actions/import-codesign-certs@v3
-      #   with:
-      #     p12-file-base64: ${{ secrets.APPLE_P12_BASE64 }}
-      #     p12-password: ${{ secrets.APPLE_P12_PASSWORD }}
-      #
-      # - name: Install Provisioning Profile
-      #   run: |
-      #     mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-      #     echo "${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision
-      #
-      # - name: Build Signed iOS IPA
-      #   id: build_ios
-      #   uses: flet-dev/flet-build-action@v1
-      #   with:
-      #     target: ipa
-      #     runner-python-version: "3.12"
-      #     bundled-python-version: "3.12"
-      #     build-number: ${{ github.run_number }}
-      #     extra-args: >-
-      #       -vv
-      #       --ios-team-id ${{ secrets.APPLE_TEAM_ID }}
-      #       --ios-signing-certificate "Apple Distribution"
-      #       --ios-provisioning-profile "Your Profile Name"
-      #       --ios-export-method ad-hoc
-      #
-      # - name: Upload Signed iOS IPA
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: Escalero-iOS
-      #     path: ${{ steps.build_ios.outputs.output-path }}/*.ipa
-      #     if-no-files-found: error
