@@ -15,6 +15,19 @@ OBEN_KATEGORIEN = [
     ("Asse", "6", "A", 6),
 ]
 
+KATEGORIE_BESCHREIBUNG = {
+    "9": "Alle gewürfelten Neuner zählen",
+    "10": "Alle gewürfelten Zehner zählen",
+    "B": "Alle gewürfelten Buben zählen",
+    "D": "Alle gewürfelten Damen zählen",
+    "K": "Alle gewürfelten Könige zählen",
+    "A": "Alle gewürfelten Asse zählen",
+    "strasse": "5 aufeinanderfolgende Werte (z. B. 9-10-B-D-K oder 10-B-D-K-A)",
+    "full": "Zwei gleiche und drei gleiche Werte",
+    "poker": "Vier gleiche Werte",
+    "grande": "Fünf gleiche Werte",
+}
+
 RAINBOW_COLORS = [
     "#E40303",  # Red
     "#FF8C00",  # Orange
@@ -431,10 +444,28 @@ def main(page: ft.Page):
             )
 
         kol_bez = ["I", "II", "III"][kol] if anzahl_kolonnen == 3 else "1"
-        dialog_title = f"{spieler_namen[s_idx]} · Kol. {kol_bez}\n{cat_label}"
+        dialog_title = f"{spieler_namen[s_idx]} · Kol. {kol_bez}
+{cat_label}"
+        beschreibung = KATEGORIE_BESCHREIBUNG.get(cat_key, "")
+
+        dialog_content = [
+            ft.Text(
+                beschreibung,
+                size=12,
+                color=ft.Colors.GREY_400,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            *buttons,
+        ]
+
         dialog = ft.AlertDialog(
             title=ft.Text(dialog_title, size=17, weight=ft.FontWeight.BOLD),
-            content=ft.Column(buttons, tight=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+            content=ft.Column(
+                dialog_content,
+                tight=True,
+                spacing=8,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
         )
         page.overlay.clear()
         page.overlay.append(dialog)
@@ -516,213 +547,4 @@ def main(page: ft.Page):
                             height=row_height,
                             bgcolor=ft.Colors.BLUE_GREY_900,
                             border_radius=6,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Text(anzeige, weight=ft.FontWeight.BOLD, size=15 if key == "total" else 14)
-                        )
-                    )
-                else:
-                    eintrag = spiel_daten[s_idx][kol].get(key)
-                    if eintrag is None:
-                        text_str = ""
-                        bg = ft.Colors.GREY_900
-                        txt_col = ft.Colors.WHITE
-                    elif eintrag == 0:
-                        text_str = "—"
-                        bg = ft.Colors.GREY_800
-                        txt_col = ft.Colors.RED_300
-                    else:
-                        text_str = str(eintrag)
-                        is_serviert = (typ == "unten" and eintrag == val2)
-                        bg = ft.Colors.AMBER_900 if is_serviert else ft.Colors.TEAL_900
-                        txt_col = ft.Colors.AMBER_200 if is_serviert else ft.Colors.WHITE
-
-                    row_cells.append(
-                        ft.Container(
-                            expand=kompakte_breite,
-                            width=None if kompakte_breite else 66,
-                            height=row_height,
-                            bgcolor=bg,
-                            border=ft.Border.all(1, ft.Colors.GREY_700),
-                            border_radius=6,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Text(text_str, weight=ft.FontWeight.BOLD, color=txt_col, size=15),
-                            on_click=lambda e, s=s_idx, k=kol, ck=key, cl=label, v1=val1, v2=val2: oeffne_auswahl(s, k, ck, cl, v1, v2)
-                        )
-                    )
-
-            zeilen_controls.append(ft.Row(row_cells, spacing=5))
-
-        return ft.Column(zeilen_controls, spacing=5)
-
-    def zeige_spielbrett():
-        page.controls.clear()
-        partiepunkte = berechne_partiepunkte()
-        mobil = is_mobile()
-
-        if mobil:
-            header = ft.Row([
-                ft.Text("🎲 Escalero", size=20, weight=ft.FontWeight.BOLD),
-                ft.Row([
-                    ft.IconButton(icon=ft.Icons.EMOJI_EVENTS, icon_color=ft.Colors.AMBER_400, tooltip="Auswertung", on_click=zeige_win_screen),
-                    ft.IconButton(icon=ft.Icons.HOME, tooltip="Hauptmenü", on_click=lambda e: zeige_setup()),
-                ], spacing=0)
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
-
-            tabs_row = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=8)
-            for idx, name in enumerate(spieler_namen):
-                is_active = (idx == aktiver_spieler)
-                gesamt_s = sum(berechne_kolonne(idx, k)[2] for k in range(anzahl_kolonnen))
-                if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
-                    sub_info = f"{partiepunkte[idx]} P-Pkt · {gesamt_s}"
-                else:
-                    sub_info = f"{gesamt_s} Pkt"
-
-                tabs_row.controls.append(
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=14, vertical=8),
-                        bgcolor=ft.Colors.AMBER_800 if is_active else ft.Colors.GREY_800,
-                        border=ft.Border.all(1.5 if is_active else 1, ft.Colors.AMBER_300 if is_active else ft.Colors.GREY_700),
-                        border_radius=10,
-                        on_click=lambda e, i=idx: waehle_spieler(i),
-                        content=ft.Column([
-                            ft.Text(name, size=14, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                            ft.Text(sub_info, size=11, color=ft.Colors.AMBER_100 if is_active else ft.Colors.GREY_400)
-                        ], spacing=1, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
-                    )
-                )
-
-            prev_idx = (aktiver_spieler - 1) % len(spieler_namen)
-            next_idx = (aktiver_spieler + 1) % len(spieler_namen)
-            nav_bar = ft.Row([
-                ft.OutlinedButton(
-                    f"◀ {spieler_namen[prev_idx]}",
-                    expand=True,
-                    disabled=len(spieler_namen) <= 1,
-                    on_click=lambda e: waehle_spieler(prev_idx)
-                ),
-                ft.Button(
-                    f"{spieler_namen[next_idx]} ▶",
-                    expand=True,
-                    disabled=len(spieler_namen) <= 1,
-                    on_click=lambda e: waehle_spieler(next_idx)
-                )
-            ], spacing=10)
-
-            page.add(
-                ft.SafeArea(
-                    expand=True,
-                    content=ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=12, vertical=6),
-                        content=ft.Column([
-                            header,
-                            tabs_row,
-                            ft.Divider(height=6),
-                            ft.Container(
-                                expand=True,
-                                content=ft.Column(
-                                    [baue_spieler_tabelle(aktiver_spieler, kompakte_breite=True)],
-                                    scroll=ft.ScrollMode.AUTO
-                                )
-                            ),
-                            nav_bar
-                        ], spacing=6, expand=True)
-                    )
-                )
-            )
-        else:
-            header = ft.Row([
-                ft.Row([
-                    ft.Text("🎲 Escalero", size=24, weight=ft.FontWeight.BOLD),
-                    ft.Text(
-                        f"({len(spieler_namen)} Spieler · {anzahl_kolonnen} Kolonnen" + (" · Straße 25)" if strasse_25_regel else ")"),
-                        color=ft.Colors.GREY_400
-                    ),
-                ]),
-                ft.Row([
-                    ft.OutlinedButton("🏆 Auswertung", on_click=zeige_win_screen),
-                    ft.Button("Menü", icon=ft.Icons.HOME, on_click=lambda e: zeige_setup())
-                ], spacing=10)
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
-
-            spieler_cards = ft.Row(spacing=15, scroll=ft.ScrollMode.ALWAYS, vertical_alignment=ft.CrossAxisAlignment.START)
-            for s_idx, name in enumerate(spieler_namen):
-                gesamt_s = sum(berechne_kolonne(s_idx, k)[2] for k in range(anzahl_kolonnen))
-                if anzahl_kolonnen == 3 and len(spieler_namen) >= 2:
-                    badge = ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=2),
-                        bgcolor=ft.Colors.AMBER_800 if partiepunkte[s_idx] > 0 else ft.Colors.GREY_800,
-                        border_radius=12,
-                        content=ft.Text(f"{partiepunkte[s_idx]} Partie-Pkt", size=12, weight=ft.FontWeight.BOLD)
-                    )
-                else:
-                    badge = ft.Text(f"Σ {gesamt_s}", size=14, color=ft.Colors.AMBER_400, weight=ft.FontWeight.BOLD)
-
-                spieler_cards.controls.append(
-                    ft.Container(
-                        padding=10,
-                        border=ft.Border.all(1, ft.Colors.GREY_700),
-                        border_radius=10,
-                        content=ft.Column([
-                            ft.Row([ft.Text(name, size=16, weight=ft.FontWeight.BOLD), badge], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                            baue_spieler_tabelle(s_idx, kompakte_breite=False)
-                        ], spacing=6)
-                    )
-                )
-
-            page.add(
-                ft.Container(
-                    padding=20,
-                    expand=True,
-                    content=ft.Column([
-                        header,
-                        ft.Divider(),
-                        ft.Container(content=spieler_cards, expand=True)
-                    ], expand=True)
-                )
-            )
-        page.update()
-
-    # --- SETUP ---
-    def zeige_setup():
-        page.controls.clear()
-        render_spieler_inputs()
-        
-        action_buttons = [
-            ft.Button("Neues Spiel starten", icon=ft.Icons.PLAY_ARROW, on_click=spiel_starten, height=48, expand=True)
-        ]
-        
-        if os.path.exists(SAVE_FILE):
-            action_buttons.append(
-                ft.OutlinedButton(
-                    "Fortsetzen", 
-                    icon=ft.Icons.RESTORE, 
-                    on_click=spiel_fortsetzen, 
-                    height=48,
-                    expand=True
-                )
-            )
-
-        page.add(
-            ft.SafeArea(
-                expand=True,
-                content=ft.Container(
-                    padding=16,
-                    content=ft.Column([
-                        ft.Text("🎲 Escalero", size=26, weight=ft.FontWeight.BOLD),
-                        ft.Text("Der Erste in der Liste beginnt.", size=13, color=ft.Colors.GREY_400),
-                        ft.Row([add_btn, shuffle_btn], spacing=10),
-                        spieler_liste_col,
-                        ft.Divider(),
-                        kolonnen_radio,
-                        strasse_switch,
-                        ft.Container(height=8),
-                        ft.Row(action_buttons, spacing=10)
-                    ], scroll=ft.ScrollMode.AUTO, spacing=10)
-                )
-            )
-        )
-        page.update()
-
-    zeige_setup()
-
-ft.run(main, assets_dir="assets")
+                            alignment=ft.Ali
