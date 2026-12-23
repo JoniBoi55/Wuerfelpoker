@@ -5,24 +5,50 @@ on:
 
 jobs:
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build macOS App
-        id: build_macos
+      - name: Build Flet macOS App
+        continue-on-error: true
         uses: flet-dev/flet-build-action@v1
         with:
           target: macos
           runner-python-version: "3.12"
           bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
-          extra-args: "-vv"
+          extra-args: "--arch x86_64 -vv"
 
       - name: Package macOS App
         run: |
-          cd "${{ steps.build_macos.outputs.output-path }}"
-          zip -r "${{ github.workspace }}/Escalero-macOS.zip" *.app
+          APP_PATH=$(find build -name "*.app" -path "*macos*" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            FLUTTER_BIN=$(find /Users/runner/flutter -name "flutter" -type f -perm +111 | head -n 1)
+            export PATH="$(dirname "$FLUTTER_BIN"):$PATH"
+            cd build/flutter
+            flutter pub get
+            find /Users/runner/.pub-cache -name "PathMonitorConnectivityProvider.swift" -exec sed -i '' -E 's/[A-Za-z0-9_]+\.isUltraConstrained/false/g' {} +
+            find /Users/runner/.pub-cache -name "FPPDeviceInfoPlusPlugin.m" -exec python3 -c '
+          import sys
+          for p in sys.argv[1:]:
+              s = open(p).read()
+              shim = "@import Foundation;\n@interface NSProcessInfo (Compat)\n- (BOOL)isiOSAppOnVision;\n@end\n@implementation NSProcessInfo (Compat)\n- (BOOL)isiOSAppOnVision { return NO; }\n@end\n"
+              open(p, "w").write(shim + s)
+          ' {} +
+            flutter build macos --release
+            cd "${{ github.workspace }}"
+            APP_PATH=$(find build -name "*.app" -path "*macos*" | head -n 1)
+          fi
+
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: Could not find built .app bundle"
+            exit 1
+          fi
+
+          APP_DIR=$(dirname "$APP_PATH")
+          APP_NAME=$(basename "$APP_PATH")
+          cd "$APP_DIR"
+          zip -ry "${{ github.workspace }}/Escalero-macOS.zip" "$APP_NAME"
 
       - name: Upload macOS App
         uses: actions/upload-artifact@v4
